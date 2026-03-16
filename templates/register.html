@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Register Face – FaceMaskAI</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+<header class="app-header">
+  <div class="header-left">
+    <span class="logo-icon">🎭</span>
+    <h1>FaceMask<span class="accent">AI</span></h1>
+    <span class="subtitle">Face Registration</span>
+  </div>
+  <nav class="header-nav">
+    <a href="/" class="nav-link">Live</a>
+    <a href="/logs" class="nav-link">Logs</a>
+    <a href="/register" class="nav-link active">Register</a>
+  </nav>
+</header>
+
+<main class="register-main">
+  <div class="register-grid">
+
+    <div class="panel-card register-form-card">
+      <h2 class="panel-title">➕ Register New Person</h2>
+      <p class="hint-text">Upload a clear, unmasked face photo. Used for face recognition and reveal.</p>
+      <div class="form-group">
+        <label>Full Name</label>
+        <input type="text" id="reg-name" placeholder="e.g. John Doe" class="form-input">
+      </div>
+      <div class="form-group">
+        <label>Clear Face Photo</label>
+        <div class="upload-zone small" id="reg-upload-zone" onclick="document.getElementById('reg-file').click()">
+          <img id="reg-preview" class="preview-img" style="display:none">
+          <div id="reg-placeholder">
+            <span style="font-size:2rem">👤</span>
+            <p>Click or drag a clear face photo</p>
+            <p style="font-size:0.75rem;color:#888">JPG, PNG – Face must be clearly visible</p>
+          </div>
+          <input type="file" id="reg-file" accept=".jpg,.jpeg,.png,.bmp" style="display:none" onchange="previewRegImage(this)">
+        </div>
+      </div>
+      <div id="reg-message" class="reg-message" style="display:none"></div>
+      <button class="btn btn-primary btn-lg" onclick="submitRegistration()">✅ Register Person</button>
+    </div>
+
+    <div class="panel-card persons-card">
+      <h2 class="panel-title">👥 Registered Persons ({{ persons|length }})</h2>
+      <div class="persons-grid" id="persons-grid">
+        {% for p in persons %}
+        <div class="person-tile" id="person-{{ p.person_id }}">
+          <div class="person-avatar">
+            {% if p.image_path %}
+            <img src="/known_faces_img/{{ p.image_path.split('/')[-1] }}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" alt="{{ p.name }}">
+            {% endif %}
+            <div class="avatar-fallback" {% if p.image_path %}style="display:none"{% endif %}>{{ p.name[0].upper() }}</div>
+          </div>
+          <div class="person-info">
+            <span class="person-name">{{ p.name }}</span>
+            <span class="person-id">ID: {{ p.person_id }}</span>
+          </div>
+          <button class="btn-icon delete-btn" onclick="deletePerson({{ p.person_id }}, '{{ p.name }}')" title="Delete">🗑</button>
+        </div>
+        {% else %}
+        <div class="empty-persons">
+          <span style="font-size:3rem">🙅</span>
+          <p>No persons registered yet.</p>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+function previewRegImage(input) {
+  if (!input.files || !input.files.length) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = document.getElementById('reg-preview');
+    img.src = e.target.result;
+    img.style.display = 'block';
+    document.getElementById('reg-placeholder').style.display = 'none';
+  };
+  reader.readAsDataURL(input.files[0]);
+}
+
+function showMessage(text, type) {
+  const el = document.getElementById('reg-message');
+  el.textContent = text;
+  el.className = 'reg-message ' + type;
+  el.style.display = 'block';
+  setTimeout(() => el.style.display = 'none', 5000);
+}
+
+async function submitRegistration() {
+  const name = document.getElementById('reg-name').value.trim();
+  const fileInput = document.getElementById('reg-file');
+  if (!name) { showMessage('Please enter a name.', 'error'); return; }
+  if (!fileInput.files.length) { showMessage('Please select a photo.', 'error'); return; }
+  const formData = new FormData();
+  formData.append('name', name);
+  formData.append('image', fileInput.files[0]);
+  const btn = document.querySelector('.btn-lg');
+  btn.textContent = '⏳ Registering…';
+  btn.disabled = true;
+  try {
+    const resp = await fetch('/register', { method: 'POST', body: formData });
+    const data = await resp.json();
+    if (data.success) {
+      showMessage('✅ ' + name + ' registered! ID: ' + data.person_id, 'success');
+      setTimeout(() => location.reload(), 1500);
+    } else {
+      showMessage('❌ ' + data.error, 'error');
+    }
+  } catch(e) { showMessage('Error: ' + e.message, 'error'); }
+  btn.textContent = '✅ Register Person';
+  btn.disabled = false;
+}
+
+async function deletePerson(pid, name) {
+  if (!confirm('Delete ' + name + '?')) return;
+  const resp = await fetch('/delete_person/' + pid, { method: 'DELETE' });
+  if ((await resp.json()).success) {
+    const el = document.getElementById('person-' + pid);
+    if (el) el.remove();
+  }
+}
+</script>
+</body>
+</html>

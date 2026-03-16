@@ -1,0 +1,96 @@
+# ─────────────────────────────────────────────────────────────────
+#  Face Mask Detection System – .gitignore
+# ─────────────────────────────────────────────────────────────────
+
+# ── Environment & Secrets (NEVER commit these) ───────────────────
+.env
+*.env
+.env.local
+.env.production
+
+# ── Python ───────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyc
+*.pyo
+*.pyd
+.Python
+
+# ── Virtual Environments ─────────────────────────────────────────
+venv/
+env/
+ENV/
+.venv/
+.env/
+
+# ── AI Models (large files – download locally) ───────────────────
+models/
+*.pt
+*.pth
+*.onnx
+*.tflite
+*.task
+*.zip
+
+# YOLO model weights
+yolov8*.pt
+
+# ── Face datasets / private images ───────────────────────────────
+known_faces/
+
+# ── User generated files ─────────────────────────────────────────
+uploads/
+exports/
+logs/
+
+# ── Database ─────────────────────────────────────────────────────
+database/*.db
+database/*.db-shm
+database/*.db-wal
+
+# ── macOS system files ───────────────────────────────────────────
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+.AppleDouble
+.LSOverride
+
+# ── Windows system files ─────────────────────────────────────────
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+*.lnk
+
+# ── IDE / Editors ────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.project
+.classpath
+
+# ── Jupyter Notebook ─────────────────────────────────────────────
+.ipynb_checkpoints/
+*.ipynb
+
+# ── Build / Distribution ─────────────────────────────────────────
+dist/
+build/
+*.egg-info/
+.eggs/
+
+# ── Testing ──────────────────────────────────────────────────────
+.pytest_cache/
+.coverage
+htmlcov/
+
+# ── Temporary / log files ────────────────────────────────────────
+*.tmp
+*.temp
+*.log

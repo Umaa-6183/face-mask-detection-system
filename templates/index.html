@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Face Mask Detection System</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.min.js"></script>
+</head>
+<body>
+
+<!-- ── HEADER ─────────────────────────────────────────────────── -->
+<header class="app-header">
+  <div class="header-left">
+    <span class="logo-icon">🎭</span>
+    <h1>FaceMask<span class="accent">AI</span></h1>
+    <span class="subtitle">Real-time Compliance Monitor</span>
+  </div>
+  <nav class="header-nav">
+    <a href="/" class="nav-link active">Live</a>
+    <a href="/logs" class="nav-link">Logs</a>
+    <a href="/register" class="nav-link">Register</a>
+  </nav>
+  <div class="header-right">
+    <div id="alarm-indicator" class="alarm-badge off">🔕 ALARM OFF</div>
+    <div id="connection-dot" class="conn-dot" title="Connection status"></div>
+  </div>
+</header>
+
+<!-- ── MAIN LAYOUT ────────────────────────────────────────────── -->
+<main class="main-layout">
+
+  <!-- LEFT: Camera / Upload Panel -->
+  <section class="feed-panel">
+
+    <!-- Tabs -->
+    <div class="tab-bar">
+      <button class="tab active" data-tab="camera">📷 Live Camera</button>
+      <button class="tab" data-tab="upload">📂 Upload File</button>
+    </div>
+
+    <!-- Camera Tab -->
+    <div id="tab-camera" class="tab-content active">
+      <div class="video-wrapper" id="video-wrapper">
+        <img id="live-feed" src="/video_feed" alt="Live Feed" crossorigin="anonymous">
+        <canvas id="click-overlay" title="Click a masked face to reveal identity"></canvas>
+        <div class="feed-badge" id="fps-badge">-- FPS</div>
+        <div class="feed-badge badge-top-right" id="session-badge">
+          Session: {{ session_id }}
+        </div>
+        <!-- Alarm flash overlay -->
+        <div id="alarm-flash" class="alarm-flash"></div>
+      </div>
+      <div class="feed-controls">
+        <button id="btn-stop-camera" class="btn btn-danger" onclick="stopCamera()">
+          ⏹ Stop Camera
+        </button>
+        <button id="btn-start-camera" class="btn btn-primary" onclick="startCamera()" style="display:none">
+          ▶ Start Camera
+        </button>
+        <button class="btn btn-secondary" onclick="toggleAlarm()">
+          🔔 Toggle Alarm
+        </button>
+        <button class="btn btn-secondary" onclick="exportLogs()">
+          📊 Export CSV
+        </button>
+      </div>
+    </div>
+
+    <!-- Upload Tab -->
+    <div id="tab-upload" class="tab-content">
+      <div class="upload-zone" id="upload-zone">
+        <div class="upload-inner">
+          <span class="upload-icon">📤</span>
+          <h3>Upload Image or Video</h3>
+          <p>Drag & drop or click to browse</p>
+          <p class="upload-hint">Supports: JPG, PNG, BMP, MP4, AVI, MOV</p>
+          <input type="file" id="upload-input" accept=".jpg,.jpeg,.png,.bmp,.webp,.mp4,.avi,.mov,.mkv"
+                 onchange="handleUpload(this.files[0])">
+          <button class="btn btn-primary" onclick="document.getElementById('upload-input').click()">
+            Choose File
+          </button>
+        </div>
+      </div>
+
+      <!-- Upload progress -->
+      <div id="upload-progress" class="upload-progress" style="display:none">
+        <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+        <p id="progress-text">Processing…</p>
+      </div>
+
+      <!-- Image result -->
+      <div id="upload-result" class="upload-result" style="display:none">
+        <div class="result-image-wrap">
+          <img id="result-image" src="" alt="Result" onclick="handleResultClick(event)">
+          <canvas id="result-overlay"></canvas>
+        </div>
+        <!-- Video thumbnails -->
+        <div id="video-thumbnails" class="thumb-strip" style="display:none"></div>
+        <!-- Upload stats -->
+        <div id="upload-stats" class="upload-stats"></div>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- RIGHT: Stats + Reveal Panel -->
+  <aside class="side-panel">
+
+    <!-- Live Stats -->
+    <div class="panel-card" id="stats-card">
+      <h3 class="panel-title">📊 Detection Stats</h3>
+      <div class="stats-grid">
+        <div class="stat-box">
+          <span class="stat-val" id="stat-total">0</span>
+          <span class="stat-lbl">Persons</span>
+        </div>
+        <div class="stat-box green">
+          <span class="stat-val" id="stat-masked">0</span>
+          <span class="stat-lbl">Masked</span>
+        </div>
+        <div class="stat-box red">
+          <span class="stat-val" id="stat-unmasked">0</span>
+          <span class="stat-lbl">Unmasked</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-val" id="stat-avg">0%</span>
+          <span class="stat-lbl">Avg Compliance</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Detection List -->
+    <div class="panel-card" id="detection-list-card">
+      <h3 class="panel-title">👥 Detected Persons</h3>
+      <div id="detection-list" class="detection-list">
+        <p class="empty-hint">No detections yet…</p>
+      </div>
+    </div>
+
+    <!-- Face Reveal Panel -->
+    <div class="panel-card reveal-card" id="reveal-card" style="display:none">
+      <h3 class="panel-title">🔍 Face Reveal</h3>
+      <div id="reveal-content">
+        <img id="reveal-sbs" src="" alt="Side-by-side reveal" class="reveal-img">
+        <div id="reveal-info" class="reveal-info"></div>
+      </div>
+      <button class="btn btn-secondary btn-sm" onclick="closeReveal()">✕ Close</button>
+    </div>
+
+    <!-- Alarm Settings -->
+    <div class="panel-card settings-card">
+      <h3 class="panel-title">⚙ Settings</h3>
+      <div class="settings-row">
+        <label>Alert threshold</label>
+        <input type="range" id="threshold-slider" min="0" max="100" value="50"
+               oninput="updateThreshold(this.value)">
+        <span id="threshold-val">50%</span>
+      </div>
+      <div class="settings-row">
+        <label>Alarm interval</label>
+        <input type="range" id="alarm-slider" min="1" max="10" step="0.5" value="2"
+               oninput="updateAlarmInterval(this.value)">
+        <span id="alarm-val">2s</span>
+      </div>
+    </div>
+
+  </aside>
+</main>
+
+<!-- ── LEGEND ─────────────────────────────────────────────────── -->
+<footer class="legend-bar">
+  <span class="legend-item"><span class="dot green"></span>≥50% Compliant (green box)</span>
+  <span class="legend-item"><span class="dot red"></span>&lt;50% Violation (red box + alarm)</span>
+  <span class="legend-item">🖱️ Click masked face to reveal identity</span>
+  <span class="legend-item"><b>N</b>=Nose covered  <b>M</b>=Mouth covered</span>
+</footer>
+
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

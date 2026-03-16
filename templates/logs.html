@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Compliance Logs – FaceMaskAI</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+<header class="app-header">
+  <div class="header-left">
+    <span class="logo-icon">🎭</span>
+    <h1>FaceMask<span class="accent">AI</span></h1>
+    <span class="subtitle">Compliance Logs</span>
+  </div>
+  <nav class="header-nav">
+    <a href="/" class="nav-link">Live</a>
+    <a href="/logs" class="nav-link active">Logs</a>
+    <a href="/register" class="nav-link">Register</a>
+  </nav>
+  <div class="header-right">
+    <a href="/export_logs" class="btn btn-primary btn-sm">📥 Export CSV</a>
+  </div>
+</header>
+
+<main class="logs-main">
+
+  <!-- Stats Summary -->
+  <div class="stats-row">
+    <div class="summary-card">
+      <span class="summary-val">{{ stats.total }}</span>
+      <span class="summary-lbl">Total Detections</span>
+    </div>
+    <div class="summary-card green">
+      <span class="summary-val">{{ stats.compliant }}</span>
+      <span class="summary-lbl">Compliant</span>
+    </div>
+    <div class="summary-card red">
+      <span class="summary-val">{{ stats.violations }}</span>
+      <span class="summary-lbl">Violations</span>
+    </div>
+    <div class="summary-card">
+      <span class="summary-val">{{ stats.compliance_rate }}%</span>
+      <span class="summary-lbl">Compliance Rate</span>
+    </div>
+    <div class="summary-card">
+      <span class="summary-val">{{ stats.avg_compliance }}%</span>
+      <span class="summary-lbl">Avg Compliance</span>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tab-bar" style="margin:16px 0 8px">
+    <button class="tab active" onclick="showTab('detections')">Detection Events</button>
+    <button class="tab" onclick="showTab('alerts')">⚠ Alerts</button>
+  </div>
+
+  <!-- Detection Table -->
+  <div id="tab-detections" class="log-section">
+    <table class="log-table">
+      <thead>
+        <tr>
+          <th>#</th><th>Time</th><th>Source</th><th>Track ID</th>
+          <th>Person</th><th>Status</th><th>Compliance</th><th>Session</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for d in detections %}
+        <tr class="{{ 'row-violation' if d.compliance_pct < 50 else 'row-ok' }}">
+          <td>{{ d.id }}</td>
+          <td>{{ d.timestamp }}</td>
+          <td><span class="source-badge">{{ d.source_type }}</span></td>
+          <td>#{{ d.track_id }}</td>
+          <td>{{ d.person_name or 'Unknown' }}</td>
+          <td>
+            <span class="status-badge {{ d.mask_status }}">
+              {{ d.mask_status.replace('_', ' ').title() }}
+            </span>
+          </td>
+          <td>
+            <div class="inline-bar">
+              <div class="inline-fill"
+                   style="width:{{ d.compliance_pct }}%;background:{{ '#22c55e' if d.compliance_pct>=50 else '#ef4444' }}">
+              </div>
+              <span>{{ '%.0f'|format(d.compliance_pct) }}%</span>
+            </div>
+          </td>
+          <td><code>{{ d.session_id[:8] }}</code></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" class="empty-row">No detection events yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Alerts Table -->
+  <div id="tab-alerts" class="log-section" style="display:none">
+    <table class="log-table">
+      <thead>
+        <tr><th>#</th><th>Time</th><th>Track ID</th><th>Person</th><th>Compliance</th><th>Type</th></tr>
+      </thead>
+      <tbody>
+        {% for a in alerts %}
+        <tr class="row-violation">
+          <td>{{ a.id }}</td>
+          <td>{{ a.timestamp }}</td>
+          <td>#{{ a.track_id }}</td>
+          <td>{{ a.person_name or 'Unknown' }}</td>
+          <td>{{ '%.0f'|format(a.compliance_pct) }}%</td>
+          <td><span class="alert-badge">{{ a.alert_type }}</span></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="empty-row">No alerts logged yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+</main>
+
+<script>
+function showTab(name) {
+  document.querySelectorAll('.log-section').forEach(s => s.style.display = 'none');
+  document.getElementById(`tab-${name}`).style.display = 'block';
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  event.target.classList.add('active');
+}
+</script>
+</body>
+</html>
